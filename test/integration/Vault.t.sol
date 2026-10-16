@@ -164,7 +164,7 @@ contract EvidenceVaultIntegrationTest is EvidenceFixture {
 
     function testStaleOracleBlocksAdditions() public {
         _activateA();
-        vm.warp(block.timestamp + 45 minutes);
+        vm.warp(vm.getBlockTimestamp() + 45 minutes);
         _moveTo(300);
         vm.prank(MANAGER_A);
         vm.expectRevert(EvidenceVault.StaleOracle.selector);

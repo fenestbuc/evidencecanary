@@ -8,7 +8,8 @@ import {PoolKey} from "@uniswap/v4-core/src/types/PoolKey.sol";
 import {PoolId, PoolIdLibrary} from "@uniswap/v4-core/src/types/PoolId.sol";
 import {Currency, CurrencyLibrary} from "@uniswap/v4-core/src/types/Currency.sol";
 import {BalanceDelta, BalanceDeltaLibrary} from "@uniswap/v4-core/src/types/BalanceDelta.sol";
-import {ModifyLiquidityParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {ModifyLiquidityParams, SwapParams} from "@uniswap/v4-core/src/types/PoolOperation.sol";
+import {SqrtPriceMath} from "@uniswap/v4-core/src/libraries/SqrtPriceMath.sol";
 import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
@@ -43,6 +44,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
     uint8 private constant OP_POKE = 1;
     uint8 private constant OP_ADD_FROM_CASH = 2;
     uint8 private constant OP_ADD_FROM_RESERVE = 3;
+    uint8 private constant OP_SWAP_TO_RANGE = 4;
 
     uint64 public constant MIN_EPOCH_LENGTH = 60;
     uint256 public constant MAX_ENROLLED = 16;
@@ -94,6 +96,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         int24 low;
         int24 high;
         uint128 liquidity;
+        int24 refTick;
     }
 
     mapping(bytes32 => Experiment) private experiments;
@@ -234,7 +237,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
 
         e.active = true;
         Op[] memory ops = new Op[](1);
-        ops[0] = Op(OP_ADD_FROM_RESERVE, TREATMENT, action.tickLower, action.tickUpper, liquidity);
+        ops[0] = Op(OP_ADD_FROM_RESERVE, TREATMENT, action.tickLower, action.tickUpper, liquidity, 0);
         (uint256 used0, uint256 used1) = _unlock(id, ops);
 
         uint256 book = _value(used0, used1, snap);
@@ -264,13 +267,13 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         if (!action.rebalance) revert NothingToDo();
         _validateRange(module, action.tickLower, action.tickUpper);
 
-        bool hasProduction = e.sleeves[PRODUCTION].pos.liquidity > 0;
-        Op[] memory ops = new Op[](hasProduction ? 4 : 2);
-        ops[0] = Op(OP_REMOVE_ALL, TREATMENT, 0, 0, 0);
-        ops[1] = Op(OP_ADD_FROM_CASH, TREATMENT, action.tickLower, action.tickUpper, 0);
-        if (hasProduction) {
-            ops[2] = Op(OP_REMOVE_ALL, PRODUCTION, 0, 0, 0);
-            ops[3] = Op(OP_ADD_FROM_CASH, PRODUCTION, action.tickLower, action.tickUpper, 0);
+        // Identical instruction for both sleeves: exit, swap inventory to the new range ratio, re-enter.
+        uint8 sleeveCount = e.sleeves[PRODUCTION].pos.liquidity > 0 ? 2 : 1;
+        Op[] memory ops = new Op[](3 * sleeveCount);
+        for (uint8 k; k < sleeveCount; ++k) {
+            ops[3 * k] = Op(OP_REMOVE_ALL, k, 0, 0, 0, 0);
+            ops[3 * k + 1] = Op(OP_SWAP_TO_RANGE, k, action.tickLower, action.tickUpper, 0, oracleTick);
+            ops[3 * k + 2] = Op(OP_ADD_FROM_CASH, k, action.tickLower, action.tickUpper, 0, 0);
         }
         _unlock(id, ops);
         ++e.actions;
@@ -285,7 +288,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         IValuationOracle.Snapshot memory close = oracle.at(e.end);
         if (close.timestamp != e.end || close.id == bytes32(0)) revert StaleOracle();
 
-        _pokeAll(id, e);
+        _pokeAll(id);
         uint160 sqrtClose = SleeveMath.oracleSqrtPrice(close.price0Wad, close.price1Wad);
         (uint256 t0, uint256 t1) = _sleeveInventory(e.sleeves[TREATMENT], sqrtClose);
         uint256 navT = _value(t0, t1, close);
@@ -328,7 +331,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         _checkedOracleTick(snap);
         Position memory t = e.sleeves[TREATMENT].pos;
         Op[] memory ops = new Op[](1);
-        ops[0] = Op(OP_ADD_FROM_RESERVE, PRODUCTION, t.low, t.high, liquidity);
+        ops[0] = Op(OP_ADD_FROM_RESERVE, PRODUCTION, t.low, t.high, liquidity, 0);
         (uint256 used0, uint256 used1) = _unlock(id, ops);
         uint256 book = _value(used0, used1, snap);
         e.sleeves[PRODUCTION].bookWad += book;
@@ -359,7 +362,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         Sleeve storage t = e.sleeves[TREATMENT];
         if (t.pos.liquidity > 0) {
             Op[] memory ops = new Op[](1);
-            ops[0] = Op(OP_REMOVE_ALL, TREATMENT, 0, 0, 0);
+            ops[0] = Op(OP_REMOVE_ALL, TREATMENT, 0, 0, 0, 0);
             _unlock(id, ops);
         }
         _releaseControl(e);
@@ -384,29 +387,33 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         (bytes32 id, Op[] memory ops) = abi.decode(data, (bytes32, Op[]));
         Experiment storage e = experiments[id];
         PoolKey memory key = poolKey;
-        int256 net0;
-        int256 net1;
-        uint256 used0;
-        uint256 used1;
+        int256[4] memory acc; // net0, net1, used0, used1
         for (uint256 i; i < ops.length; ++i) {
-            (BalanceDelta d, uint256 u0, uint256 u1) = _applyOp(id, e.sleeves[ops[i].sleeve], ops[i], key);
-            used0 += u0;
-            used1 += u1;
-            net0 += d.amount0();
-            net1 += d.amount1();
+            _accumulate(acc, id, e.sleeves[ops[i].sleeve], ops[i], key);
         }
-        _settle(key.currency0, net0);
-        _settle(key.currency1, net1);
+        _settle(key.currency0, acc[0]);
+        _settle(key.currency1, acc[1]);
         if (currency0.balanceOfSelf() < earmarked0 || currency1.balanceOfSelf() < earmarked1) {
             revert InsufficientReserves();
         }
-        return abi.encode(used0, used1);
+        return abi.encode(uint256(acc[2]), uint256(acc[3]));
+    }
+
+    function _accumulate(int256[4] memory acc, bytes32 id, Sleeve storage sl, Op memory op, PoolKey memory key)
+        internal
+    {
+        (BalanceDelta d, uint256 u0, uint256 u1) = _applyOp(id, sl, op, key);
+        acc[0] += d.amount0();
+        acc[1] += d.amount1();
+        acc[2] += int256(u0);
+        acc[3] += int256(u1);
     }
 
     function _applyOp(bytes32 id, Sleeve storage sl, Op memory op, PoolKey memory key)
         internal
         returns (BalanceDelta d, uint256 used0, uint256 used1)
     {
+        if (op.kind == OP_SWAP_TO_RANGE) return (_swapToRange(sl, op, key), 0, 0);
         bytes32 salt = controller.expectedSalt(id, op.sleeve);
         if (op.kind == OP_REMOVE_ALL || op.kind == OP_POKE) {
             if (sl.pos.liquidity == 0) return (d, 0, 0);
@@ -435,6 +442,30 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         sl.cash1 -= owed1;
         earmarked0 -= owed0;
         earmarked1 -= owed1;
+    }
+
+    /// @dev Swap sleeve cash toward the token ratio of [op.low, op.high) at spot. Execution is bounded to
+    ///      maxDeviationTicks around the oracle tick; fees and price impact are real costs borne by the sleeve.
+    function _swapToRange(Sleeve storage sl, Op memory op, PoolKey memory key) internal returns (BalanceDelta d) {
+        (uint160 spot,,,) = manager.getSlot0(key.toId());
+        uint256 priceX96 = FullMath.mulDiv(spot, spot, 1 << 96);
+        (uint256 u0, uint256 u1) = SleeveMath.principal(op.low, op.high, 1e18, spot);
+        uint256 value1 = FullMath.mulDiv(sl.cash0, priceX96, 1 << 96) + sl.cash1;
+        uint256 target0 = FullMath.mulDiv(value1, u0, FullMath.mulDiv(u0, priceX96, 1 << 96) + u1);
+        bool zeroForOne = sl.cash0 > target0;
+        uint256 amountIn = zeroForOne ? sl.cash0 - target0 : FullMath.mulDiv(target0 - sl.cash0, priceX96, 1 << 96);
+        if (amountIn == 0 || amountIn * 1000 < value1) return d; // < 0.1% of sleeve value: not worth the cost
+        if (!zeroForOne && amountIn > sl.cash1) amountIn = sl.cash1;
+        uint160 limit =
+            TickMath.getSqrtPriceAtTick(zeroForOne ? op.refTick - maxDeviationTicks : op.refTick + maxDeviationTicks);
+        d = manager.swap(key, SwapParams(zeroForOne, -int256(amountIn), limit), "");
+        int256 n0 = int256(sl.cash0) + d.amount0();
+        int256 n1 = int256(sl.cash1) + d.amount1();
+        if (n0 < 0 || n1 < 0) revert AccountingMismatch();
+        earmarked0 = earmarked0 + uint256(n0) - sl.cash0;
+        earmarked1 = earmarked1 + uint256(n1) - sl.cash1;
+        sl.cash0 = uint256(n0);
+        sl.cash1 = uint256(n1);
     }
 
     /// @dev One-shot grant: the hook only accepts this exact (strategy, sleeve, delta, salt) during this call.
@@ -521,10 +552,10 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         emit EpochOpened(id, epochId, end, nav, snap.id);
     }
 
-    function _pokeAll(bytes32 id, Experiment storage e) internal {
+    function _pokeAll(bytes32 id) internal {
         Op[] memory ops = new Op[](2);
-        ops[0] = Op(OP_POKE, TREATMENT, 0, 0, 0);
-        ops[1] = Op(OP_POKE, PRODUCTION, 0, 0, 0);
+        ops[0] = Op(OP_POKE, TREATMENT, 0, 0, 0, 0);
+        ops[1] = Op(OP_POKE, PRODUCTION, 0, 0, 0, 0);
         _unlock(id, ops);
     }
 
@@ -532,7 +563,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         Sleeve storage p = e.sleeves[PRODUCTION];
         if (p.pos.liquidity > 0) {
             Op[] memory ops = new Op[](1);
-            ops[0] = Op(OP_REMOVE_ALL, PRODUCTION, 0, 0, 0);
+            ops[0] = Op(OP_REMOVE_ALL, PRODUCTION, 0, 0, 0, 0);
             _unlock(id, ops);
         }
         uint256 c0 = p.cash0;

@@ -119,7 +119,7 @@ abstract contract EvidenceFixture is BaseTest {
     function _syncOracle() internal {
         (uint160 sqrtP,,,) = poolManager.getSlot0(key.toId());
         uint256 priceX96 = FullMath.mulDiv(sqrtP, sqrtP, 1 << 96);
-        oracle.set(uint64(block.timestamp), FullMath.mulDiv(priceX96, 1e18, 1 << 96), 1e18);
+        oracle.set(uint64(vm.getBlockTimestamp()), FullMath.mulDiv(priceX96, 1e18, 1 << 96), 1e18);
     }
 
     function _closeOracle(uint64 at) internal {
@@ -136,14 +136,14 @@ abstract contract EvidenceFixture is BaseTest {
             poolKey: key,
             hookData: Constants.ZERO_BYTES,
             receiver: address(this),
-            deadline: block.timestamp + 1
+            deadline: type(uint256).max
         });
     }
 
     /// @dev Warp to the epoch end, publish the close snapshot there, and settle as an unrelated keeper.
     function _settle(bytes32 id) internal {
         EvidenceVault.Experiment memory e = vault.getExperiment(id);
-        if (block.timestamp < e.end) vm.warp(e.end);
+        if (vm.getBlockTimestamp() < e.end) vm.warp(e.end);
         _closeOracle(e.end);
         vm.prank(KEEPER);
         vault.settleAndRoll(id);
@@ -165,16 +165,19 @@ abstract contract EvidenceFixture is BaseTest {
         }
     }
 
-    /// @dev Move pool spot to (approximately) `targetTick` with swaps against the external LP.
+    /// @dev Move pool spot to (approximately) `targetTick` with swaps sized from active liquidity.
     function _moveTo(int24 targetTick) internal {
-        (, int24 tick,,) = poolManager.getSlot0(key.toId());
-        uint256 step = 50 ether;
-        for (uint256 i; i < 400 && tick != targetTick; ++i) {
-            bool down = tick > targetTick;
-            int24 gap = down ? tick - targetTick : targetTick - tick;
+        uint160 target = TickMath.getSqrtPriceAtTick(targetTick);
+        for (uint256 i; i < 12; ++i) {
+            (uint160 sqrtP, int24 tick,,) = poolManager.getSlot0(key.toId());
+            int24 gap = tick > targetTick ? tick - targetTick : targetTick - tick;
             if (gap < 20) break;
-            _swap(down, gap > 2000 ? step * 4 : (gap > 500 ? step : step / 5));
-            (, tick,,) = poolManager.getSlot0(key.toId());
+            uint256 liq = poolManager.getLiquidity(key.toId());
+            if (sqrtP < target) {
+                _swap(false, FullMath.mulDiv(liq, target - sqrtP, 1 << 96)); // buy token0 with token1
+            } else {
+                _swap(true, FullMath.mulDiv(liq, (uint256(sqrtP) - target) << 96, uint256(sqrtP) * target));
+            }
         }
     }
 
