@@ -21,7 +21,9 @@ contract FirstHook is BaseHook {
     }
 
     function _beforeAddLiquidity(address, PoolKey calldata key, ModifyLiquidityParams calldata, bytes calldata)
-        internal override returns (bytes4)
+        internal
+        override
+        returns (bytes4)
     {
         additions[key.toId()]++;
         return BaseHook.beforeAddLiquidity.selector;

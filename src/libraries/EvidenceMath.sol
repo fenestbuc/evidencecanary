@@ -26,7 +26,9 @@ library EvidenceMath {
     }
 
     function update(uint128[3] memory plus, uint128[3] memory minus, int256 xWad)
-        internal pure returns (uint128[3] memory newPlus, uint128[3] memory newMinus)
+        internal
+        pure
+        returns (uint128[3] memory newPlus, uint128[3] memory newMinus)
     {
         if (xWad < -int256(WAD) || xWad > int256(WAD)) revert ObservationOutOfRange();
         uint256[3] memory lambdas = [LAMBDA_0, LAMBDA_1, LAMBDA_2];

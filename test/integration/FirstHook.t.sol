@@ -33,10 +33,7 @@ contract FirstHookIntegrationTest is BaseTest {
         int24 hi = TickMath.maxUsableTick(key.tickSpacing);
         uint128 liq = 100e18;
         (uint256 a0, uint256 a1) = LiquidityAmounts.getAmountsForLiquidity(
-            Constants.SQRT_PRICE_1_1,
-            TickMath.getSqrtPriceAtTick(lo),
-            TickMath.getSqrtPriceAtTick(hi),
-            liq
+            Constants.SQRT_PRICE_1_1, TickMath.getSqrtPriceAtTick(lo), TickMath.getSqrtPriceAtTick(hi), liq
         );
         positionManager.mint(key, lo, hi, liq, a0 + 1, a1 + 1, address(this), block.timestamp, Constants.ZERO_BYTES);
         assertEq(hook.additions(poolId), 1, "beforeAddLiquidity was not invoked");

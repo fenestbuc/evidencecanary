@@ -14,8 +14,17 @@ contract EvidenceController {
     uint256 public constant MAX_EXPERIMENT_BUDGET_BPS = 500; // includes 1:1 held control
     uint256 public constant MAX_ACTIVE_STRATEGIES = 4;
 
-    enum Tier { CANARY, TIER_25, TIER_50, TIER_75, TIER_100 }
-    enum Sleeve { TREATMENT, PRODUCTION }
+    enum Tier {
+        CANARY,
+        TIER_25,
+        TIER_50,
+        TIER_75,
+        TIER_100
+    }
+    enum Sleeve {
+        TREATMENT,
+        PRODUCTION
+    }
 
     struct RegisterParams {
         address manager;
@@ -84,8 +93,14 @@ contract EvidenceController {
         challengeDelay = initialChallengeDelay;
     }
 
-    modifier onlyOwner() { if (msg.sender != owner) revert Unauthorized(); _; }
-    modifier onlyVault() { if (msg.sender != vault) revert Unauthorized(); _; }
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert Unauthorized();
+        _;
+    }
+    modifier onlyVault() {
+        if (msg.sender != vault) revert Unauthorized();
+        _;
+    }
     modifier onlyGuardianOrOwner() {
         if (msg.sender != owner && msg.sender != guardian) revert Unauthorized();
         _;
@@ -106,16 +121,25 @@ contract EvidenceController {
     }
 
     function computeStrategyId(RegisterParams memory p) public view returns (bytes32) {
-        return keccak256(abi.encode(
-            block.chainid, p.manager, p.poolId, p.module.codehash,
-            p.benchmarkPolicyId, p.riskEnvelopeHash, p.version
-        ));
+        return keccak256(
+            abi.encode(
+                block.chainid,
+                p.manager,
+                p.poolId,
+                p.module.codehash,
+                p.benchmarkPolicyId,
+                p.riskEnvelopeHash,
+                p.version
+            )
+        );
     }
 
     function registerStrategy(RegisterParams calldata p) external onlyOwner returns (bytes32 id) {
-        if (vault == address(0) || p.manager == address(0) || p.module.code.length == 0
-            || !allowedModules[p.module] || !allowedPools[p.poolId] || p.riskEnvelopeHash == bytes32(0)
-            || activeStrategies >= MAX_ACTIVE_STRATEGIES) revert BadInput();
+        if (
+            vault == address(0) || p.manager == address(0) || p.module.code.length == 0 || !allowedModules[p.module]
+                || !allowedPools[p.poolId] || p.riskEnvelopeHash == bytes32(0)
+                || activeStrategies >= MAX_ACTIVE_STRATEGIES
+        ) revert BadInput();
         id = computeStrategyId(p);
         if (strategies[id].manager != address(0)) revert BadInput();
         Strategy storage s = strategies[id];
@@ -156,10 +180,13 @@ contract EvidenceController {
     function reserveTreatment(bytes32 id, uint256 amountWad) external onlyVault {
         Strategy storage s = _allocatable(id);
         uint256 nav = IVaultNAV(vault).vaultNavWad();
-        if (amountWad == 0 || s.treatmentBookWad + amountWad > s.capWad
-            || s.treatmentBookWad + amountWad > nav * CANARY_TREATMENT_BPS / BPS
-            || 2 * (aggregateTreatmentBookWad + amountWad) > nav * MAX_EXPERIMENT_BUDGET_BPS / BPS)
+        if (
+            amountWad == 0 || s.treatmentBookWad + amountWad > s.capWad
+                || s.treatmentBookWad + amountWad > nav * CANARY_TREATMENT_BPS / BPS
+                || 2 * (aggregateTreatmentBookWad + amountWad) > nav * MAX_EXPERIMENT_BUDGET_BPS / BPS
+        ) {
             revert LimitExceeded();
+        }
         s.treatmentBookWad += amountWad;
         aggregateTreatmentBookWad += amountWad;
         emit CapitalBooked(id, Sleeve.TREATMENT, amountWad);
@@ -176,9 +203,12 @@ contract EvidenceController {
 
     function reserveProduction(bytes32 id, uint256 amountWad) external onlyVault {
         Strategy storage s = _allocatable(id);
-        if (s.activeTier == Tier.CANARY || amountWad == 0
-            || s.treatmentBookWad + s.productionBookWad + amountWad > s.capWad)
+        if (
+            s.activeTier == Tier.CANARY || amountWad == 0
+                || s.treatmentBookWad + s.productionBookWad + amountWad > s.capWad
+        ) {
             revert LimitExceeded();
+        }
         s.productionBookWad += amountWad;
         emit CapitalBooked(id, Sleeve.PRODUCTION, amountWad);
     }
@@ -196,8 +226,7 @@ contract EvidenceController {
     function recordEpoch(bytes32 id, uint64 epochId, int256 xWad) external onlyVault {
         Strategy storage s = _live(id);
         if (epochId != s.epochsSettled + 1) revert EpochOutOfOrder();
-        (uint128[3] memory plus, uint128[3] memory minus) =
-            EvidenceMath.update(s.wealthPlus, s.wealthMinus, xWad);
+        (uint128[3] memory plus, uint128[3] memory minus) = EvidenceMath.update(s.wealthPlus, s.wealthMinus, xWad);
         s.wealthPlus = plus;
         s.wealthMinus = minus;
         s.epochsSettled = epochId;
@@ -231,8 +260,10 @@ contract EvidenceController {
         Strategy storage s = _live(id);
         if (s.pendingActivation == 0) revert NoPendingIncrease();
         if (block.timestamp < s.pendingActivation) revert ChallengeActive();
-        if (s.needsSync || s.pendingTier != Tier(uint8(s.activeTier) + 1)
-            || EvidenceMath.mixture(s.wealthPlus) < threshold(s.pendingTier)) revert EvidenceInsufficient();
+        if (
+            s.needsSync || s.pendingTier != Tier(uint8(s.activeTier) + 1)
+                || EvidenceMath.mixture(s.wealthPlus) < threshold(s.pendingTier)
+        ) revert EvidenceInsufficient();
         s.activeTier = s.pendingTier;
         s.pendingTier = Tier.CANARY;
         s.pendingActivation = 0;
@@ -275,7 +306,9 @@ contract EvidenceController {
         return s;
     }
 
-    function getCapWad(bytes32 id) external view returns (uint256) { return _exists(id).capWad; }
+    function getCapWad(bytes32 id) external view returns (uint256) {
+        return _exists(id).capWad;
+    }
 
     function tierBps(Tier tier) public pure returns (uint256) {
         if (tier == Tier.CANARY) return CANARY_TREATMENT_BPS;

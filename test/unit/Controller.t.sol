@@ -5,16 +5,34 @@ import {Test} from "forge-std/Test.sol";
 import {EvidenceController} from "../../src/EvidenceController.sol";
 import {IVaultNAV} from "../../src/interfaces/IVaultNAV.sol";
 
-contract TestModule { }
+contract TestModule {}
 
 contract TestVault is IVaultNAV {
     uint256 public override vaultNavWad = 10_000 ether;
-    function setNav(uint256 nav) external { vaultNavWad = nav; }
-    function record(EvidenceController c, bytes32 id, uint64 epoch, int256 x) external { c.recordEpoch(id, epoch, x); }
-    function treatment(EvidenceController c, bytes32 id, uint256 value) external { c.reserveTreatment(id, value); }
-    function releaseTreatment(EvidenceController c, bytes32 id, uint256 value) external { c.releaseTreatment(id, value); }
-    function production(EvidenceController c, bytes32 id, uint256 value) external { c.reserveProduction(id, value); }
-    function releaseProduction(EvidenceController c, bytes32 id, uint256 value) external { c.releaseProduction(id, value); }
+
+    function setNav(uint256 nav) external {
+        vaultNavWad = nav;
+    }
+
+    function record(EvidenceController c, bytes32 id, uint64 epoch, int256 x) external {
+        c.recordEpoch(id, epoch, x);
+    }
+
+    function treatment(EvidenceController c, bytes32 id, uint256 value) external {
+        c.reserveTreatment(id, value);
+    }
+
+    function releaseTreatment(EvidenceController c, bytes32 id, uint256 value) external {
+        c.releaseTreatment(id, value);
+    }
+
+    function production(EvidenceController c, bytes32 id, uint256 value) external {
+        c.reserveProduction(id, value);
+    }
+
+    function releaseProduction(EvidenceController c, bytes32 id, uint256 value) external {
+        c.releaseProduction(id, value);
+    }
 }
 
 contract ControllerTest is Test {
@@ -36,10 +54,16 @@ contract ControllerTest is Test {
     }
 
     function _register(uint64 version) internal returns (bytes32) {
-        return c.registerStrategy(EvidenceController.RegisterParams({
-            manager: address(0xBEEF), module: address(mod), poolId: POOL,
-            benchmarkPolicyId: keccak256("hold"), riskEnvelopeHash: RISK, version: version
-        }));
+        return c.registerStrategy(
+            EvidenceController.RegisterParams({
+                manager: address(0xBEEF),
+                module: address(mod),
+                poolId: POOL,
+                benchmarkPolicyId: keccak256("hold"),
+                riskEnvelopeHash: RISK,
+                version: version
+            })
+        );
     }
 
     function testInitialCanaryAndSalt() public {
@@ -73,7 +97,9 @@ contract ControllerTest is Test {
     }
 
     function testEvidenceQueuesButDoesNotImmediatelyRaiseCap() public {
-        for (uint64 i = 1; i <= 8; ++i) v.record(c, id, i, 1 ether);
+        for (uint64 i = 1; i <= 8; ++i) {
+            v.record(c, id, i, 1 ether);
+        }
         EvidenceController.Strategy memory s = c.getStrategy(id);
         assertEq(uint256(s.activeTier), 0);
         assertEq(uint256(s.pendingTier), 1);
@@ -91,11 +117,15 @@ contract ControllerTest is Test {
     }
 
     function testNegativeEvidenceStepsDownAndBlocksFreshAllocations() public {
-        for (uint64 i = 1; i <= 8; ++i) v.record(c, id, i, 1 ether);
+        for (uint64 i = 1; i <= 8; ++i) {
+            v.record(c, id, i, 1 ether);
+        }
         vm.warp(block.timestamp + 1 days);
         c.finalizeTierIncrease(id);
         v.production(c, id, 1000 ether);
-        for (uint64 i = 9; i <= 16; ++i) v.record(c, id, i, -1 ether);
+        for (uint64 i = 9; i <= 16; ++i) {
+            v.record(c, id, i, -1 ether);
+        }
         EvidenceController.Strategy memory s = c.getStrategy(id);
         assertEq(uint256(s.activeTier), uint256(EvidenceController.Tier.CANARY));
         assertTrue(s.needsSync);
@@ -115,7 +145,9 @@ contract ControllerTest is Test {
     }
 
     function testNewVersionCannotInheritEvidence() public {
-        for (uint64 i = 1; i <= 6; ++i) v.record(c, id, i, 1 ether);
+        for (uint64 i = 1; i <= 6; ++i) {
+            v.record(c, id, i, 1 ether);
+        }
         bytes32 newId = _register(2);
         assertTrue(newId != id);
         (uint256 plus, uint256 minus) = c.getEvidence(newId);

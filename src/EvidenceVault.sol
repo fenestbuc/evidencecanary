@@ -84,8 +84,10 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
     event TreatmentUnwound(bytes32 indexed id, uint256 amount0, uint256 amount1);
 
     constructor(IPoolManager m, EvidenceController c, IValuationOracle o, Currency a, Currency b, uint64 duration) {
-        if (address(m) == address(0) || address(c) == address(0) || address(o) == address(0)
-            || Currency.unwrap(a) == address(0) || !(a < b) || duration < MIN_EPOCH_LENGTH) revert BadInput();
+        if (
+            address(m) == address(0) || address(c) == address(0) || address(o) == address(0)
+                || Currency.unwrap(a) == address(0) || !(a < b) || duration < MIN_EPOCH_LENGTH
+        ) revert BadInput();
         owner = msg.sender;
         manager = m;
         controller = c;
@@ -95,8 +97,16 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
         epochLength = duration;
     }
 
-    modifier onlyOwner() { if (msg.sender != owner) revert Unauthorized(); _; }
-    modifier guarded() { if (locked) revert Unauthorized(); locked = true; _; locked = false; }
+    modifier onlyOwner() {
+        if (msg.sender != owner) revert Unauthorized();
+        _;
+    }
+    modifier guarded() {
+        if (locked) revert Unauthorized();
+        locked = true;
+        _;
+        locked = false;
+    }
 
     function setHook(address h) external onlyOwner {
         if (hook != address(0) || h.code.length == 0) revert BadInput();
@@ -107,9 +117,15 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
     function seed(uint256 a0, uint256 a1) external onlyOwner guarded {
         uint256 before0 = currency0.balanceOfSelf();
         uint256 before1 = currency1.balanceOfSelf();
-        if (a0 > 0 && !IERC20Exact(Currency.unwrap(currency0)).transferFrom(msg.sender, address(this), a0)) revert NonStandardToken();
-        if (a1 > 0 && !IERC20Exact(Currency.unwrap(currency1)).transferFrom(msg.sender, address(this), a1)) revert NonStandardToken();
-        if (currency0.balanceOfSelf() != before0 + a0 || currency1.balanceOfSelf() != before1 + a1) revert NonStandardToken();
+        if (a0 > 0 && !IERC20Exact(Currency.unwrap(currency0)).transferFrom(msg.sender, address(this), a0)) {
+            revert NonStandardToken();
+        }
+        if (a1 > 0 && !IERC20Exact(Currency.unwrap(currency1)).transferFrom(msg.sender, address(this), a1)) {
+            revert NonStandardToken();
+        }
+        if (currency0.balanceOfSelf() != before0 + a0 || currency1.balanceOfSelf() != before1 + a1) {
+            revert NonStandardToken();
+        }
         emit Funded(a0, a1);
     }
 
@@ -125,7 +141,9 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
         }
     }
 
-    function getSleeve(bytes32 id) external view returns (Sleeve memory) { return sleeves[id]; }
+    function getSleeve(bytes32 id) external view returns (Sleeve memory) {
+        return sleeves[id];
+    }
 
     /// @notice Called by the hook only *during* a vault-originating manager unlock.
     function canAddLiquidity(bytes32 id, uint8 sleeve, int256 delta, bytes32 salt) external view returns (bool) {
@@ -135,10 +153,15 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
 
     /// @notice First fixed epoch starts with matched control physically held outside the LP position.
     function activateCanary(bytes32 id, PoolKey calldata key, int24 low, int24 high, uint128 liq)
-        external onlyOwner guarded
+        external
+        onlyOwner
+        guarded
     {
-        if (hook == address(0) || address(key.hooks) != hook || Currency.unwrap(key.currency0) != Currency.unwrap(currency0)
-            || Currency.unwrap(key.currency1) != Currency.unwrap(currency1) || liq == 0 || low >= high) revert BadInput();
+        if (
+            hook == address(0) || address(key.hooks) != hook
+                || Currency.unwrap(key.currency0) != Currency.unwrap(currency0)
+                || Currency.unwrap(key.currency1) != Currency.unwrap(currency1) || liq == 0 || low >= high
+        ) revert BadInput();
         if (enrolledIds.length >= MAX_STRATEGIES || sleeves[id].active) revert StrategyAlreadyActive();
         controller.requireAddAuthorizedStrategy(id, PoolId.unwrap(key.toId()));
         IValuationOracle.Snapshot memory open = oracle.latest();
@@ -151,9 +174,12 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
         activeGrant = bytes32(0);
         if (consumed0 == 0 && consumed1 == 0) revert BadInput();
         uint256 book = _value(consumed0, consumed1, open);
-        if (book == 0 || currency0.balanceOfSelf() < lockedControl0 + consumed0
-            || currency1.balanceOfSelf() < lockedControl1 + consumed1)
+        if (
+            book == 0 || currency0.balanceOfSelf() < lockedControl0 + consumed0
+                || currency1.balanceOfSelf() < lockedControl1 + consumed1
+        ) {
             revert InsufficientReserves(); // the equal control basket must exist independently of LP principal
+        }
         Sleeve storage sl = sleeves[id];
         sl.strategyId = id;
         sl.key = key;
@@ -185,16 +211,22 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
             if (activeGrant != keccak256(abi.encode(id, uint8(0), p.liquidityDelta, p.salt))) revert InvalidCallback();
         } else {
             Sleeve storage sl = sleeves[id];
-            if (!sl.active || p.salt != controller.expectedSalt(id, 0) || p.tickLower != sl.low
-                || p.tickUpper != sl.high || PoolId.unwrap(key.toId()) != PoolId.unwrap(sl.key.toId()))
+            if (
+                !sl.active || p.salt != controller.expectedSalt(id, 0) || p.tickLower != sl.low
+                    || p.tickUpper != sl.high || PoolId.unwrap(key.toId()) != PoolId.unwrap(sl.key.toId())
+            ) {
                 revert InvalidCallback();
+            }
         }
         (BalanceDelta delta,) = manager.modifyLiquidity(key, p, adding ? abi.encode(id, uint8(0)) : bytes(""));
         int128 a = delta.amount0();
         int128 b = delta.amount1();
         _settle(key.currency0, a);
         _settle(key.currency1, b);
-        return abi.encode(a < 0 ? uint256(-int256(a)) : uint256(int256(a)), b < 0 ? uint256(-int256(b)) : uint256(int256(b)));
+        return
+            abi.encode(
+                a < 0 ? uint256(-int256(a)) : uint256(int256(a)), b < 0 ? uint256(-int256(b)) : uint256(int256(b))
+            );
     }
 
     function _settle(Currency token, int128 delta) internal {
@@ -216,8 +248,9 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
         IValuationOracle.Snapshot memory close = oracle.at(sl.end);
         if (close.timestamp != sl.end || close.id == bytes32(0)) revert BadInput();
         // Poke the position to crystallize fees into actual ERC20 balances before scoring.
-        bytes memory output = manager.unlock(abi.encode(sl.key,
-            ModifyLiquidityParams(sl.low, sl.high, 0, controller.expectedSalt(id, 0)), id));
+        bytes memory output = manager.unlock(
+            abi.encode(sl.key, ModifyLiquidityParams(sl.low, sl.high, 0, controller.expectedSalt(id, 0)), id)
+        );
         (uint256 fees0, uint256 fees1) = abi.decode(output, (uint256, uint256));
         sl.fees0 += fees0;
         sl.fees1 += fees1;
@@ -242,8 +275,13 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
         if (!sl.active) revert BadInput();
         EvidenceController.Strategy memory cs = controller.getStrategy(id);
         if (sl.end != type(uint64).max && !cs.retired && !cs.paused) revert EpochNotEnded();
-        bytes memory output = manager.unlock(abi.encode(sl.key,
-            ModifyLiquidityParams(sl.low, sl.high, -int256(uint256(sl.liquidity)), controller.expectedSalt(id, 0)), id));
+        bytes memory output = manager.unlock(
+            abi.encode(
+                sl.key,
+                ModifyLiquidityParams(sl.low, sl.high, -int256(uint256(sl.liquidity)), controller.expectedSalt(id, 0)),
+                id
+            )
+        );
         (uint256 a0, uint256 a1) = abi.decode(output, (uint256, uint256));
         sl.active = false;
         lockedControl0 -= sl.control0;
@@ -253,8 +291,9 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate {
     }
 
     function _positionAmounts(Sleeve storage sl) internal view returns (uint256 amount0, uint256 amount1) {
-        (uint128 liq,,) = manager.getPositionInfo(sl.key.toId(), address(this), sl.low, sl.high,
-            controller.expectedSalt(sl.strategyId, 0));
+        (uint128 liq,,) = manager.getPositionInfo(
+            sl.key.toId(), address(this), sl.low, sl.high, controller.expectedSalt(sl.strategyId, 0)
+        );
         (uint160 sqrtPrice,,,) = manager.getSlot0(sl.key.toId());
         uint160 lower = TickMath.getSqrtPriceAtTick(sl.low);
         uint160 upper = TickMath.getSqrtPriceAtTick(sl.high);

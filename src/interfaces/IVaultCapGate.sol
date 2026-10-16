@@ -6,5 +6,7 @@ pragma solidity ^0.8.24;
 ///      never trust an arbitrary manager-supplied amount or hookData alone.
 interface IVaultCapGate {
     function canAddLiquidity(bytes32 strategyId, uint8 sleeve, int256 liquidityDelta, bytes32 salt)
-        external view returns (bool);
+        external
+        view
+        returns (bool);
 }

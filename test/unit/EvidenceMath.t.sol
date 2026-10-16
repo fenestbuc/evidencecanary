@@ -5,17 +5,33 @@ import {Test} from "forge-std/Test.sol";
 import {EvidenceMath} from "../../src/libraries/EvidenceMath.sol";
 
 contract EvidenceMathWrapper {
-    function normalize(int256 x) external pure returns (int256) { return EvidenceMath.normalizeAlpha(x); }
-    function initial() external pure returns (uint128[3] memory) { return EvidenceMath.initialWealth(); }
+    function normalize(int256 x) external pure returns (int256) {
+        return EvidenceMath.normalizeAlpha(x);
+    }
+
+    function initial() external pure returns (uint128[3] memory) {
+        return EvidenceMath.initialWealth();
+    }
+
     function update(uint128[3] memory p, uint128[3] memory n, int256 x)
-        external pure returns (uint128[3] memory, uint128[3] memory)
-    { return EvidenceMath.update(p, n, x); }
-    function mixture(uint128[3] memory w) external pure returns (uint256) { return EvidenceMath.mixture(w); }
+        external
+        pure
+        returns (uint128[3] memory, uint128[3] memory)
+    {
+        return EvidenceMath.update(p, n, x);
+    }
+
+    function mixture(uint128[3] memory w) external pure returns (uint256) {
+        return EvidenceMath.mixture(w);
+    }
 }
 
 contract EvidenceMathTest is Test {
     EvidenceMathWrapper m;
-    function setUp() public { m = new EvidenceMathWrapper(); }
+
+    function setUp() public {
+        m = new EvidenceMathWrapper();
+    }
 
     function testNormalizeAndClamp() public {
         assertEq(m.normalize(15e16), 5e17);
