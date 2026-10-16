@@ -257,4 +257,19 @@ contract ControllerTest is Test {
             assertLt(eMinus, 20 ether, "negative threshold acted on immediately");
         }
     }
+
+    /// Regression (CI invariant INV-1): a promotion must never re-checkpoint the absolute ceiling below
+    /// capital already entrusted, e.g. after vault NAV has fallen.
+    function testPromotionAfterNavDropNeverBreachesCeiling() public {
+        v.treatment(c, id, 50 ether); // full canary cap at NAV 10,000
+        for (uint64 i = 1; i <= 8; ++i) {
+            v.record(c, id, i, 1 ether);
+        }
+        v.setNav(100 ether); // vault NAV collapses before finalisation
+        vm.warp(block.timestamp + 1 days);
+        c.finalizeTierIncrease(id);
+        EvidenceController.Strategy memory s = c.getStrategy(id);
+        assertEq(uint256(s.activeTier), 1);
+        assertGe(s.capWad, s.treatmentBookWad + s.productionBookWad, "promotion cannot shrink cap below book");
+    }
 }

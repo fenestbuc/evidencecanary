@@ -267,7 +267,10 @@ contract EvidenceController {
         s.activeTier = s.pendingTier;
         s.pendingTier = Tier.CANARY;
         s.pendingActivation = 0;
-        s.capWad = IVaultNAV(vault).vaultNavWad() * tierBps(s.activeTier) / BPS;
+        // A promotion never lowers the absolute ceiling below an earlier checkpoint (and hence below capital
+        // already entrusted); drawdowns are handled by the negative-evidence path, which flags needsSync.
+        uint256 checkpoint = IVaultNAV(vault).vaultNavWad() * tierBps(s.activeTier) / BPS;
+        if (checkpoint > s.capWad) s.capWad = checkpoint;
         s.wealthMinus = EvidenceMath.initialWealth();
         emit TierActivated(id, s.activeTier, s.capWad);
     }
