@@ -90,4 +90,37 @@ contract EvidenceMathTest is Test {
         vm.expectRevert(EvidenceMath.ObservationOutOfRange.selector);
         m.update(w, w, 1e18 + 1);
     }
+
+    function testFuzzMonotoneDirection(int256 x) public view {
+        x = bound(x, -1e18, 1e18);
+        uint128[3] memory w = m.initial();
+        (uint128[3] memory p, uint128[3] memory n) = m.update(w, w, x);
+        // |x| < 2 wei truncates to a zero move in WAD arithmetic (no-op, by design).
+        if (x > 1) {
+            assertGt(m.mixture(p), 1e18);
+            assertLt(m.mixture(n), 1e18);
+        } else if (x < -1) {
+            assertLt(m.mixture(p), 1e18);
+            assertGt(m.mixture(n), 1e18);
+        }
+        for (uint256 i; i < 3; ++i) {
+            assertGt(p[i], 0, "factor stays strictly positive");
+            assertGt(n[i], 0);
+        }
+    }
+
+    function testFuzzNormalizeBounded(int256 raw) public view {
+        int256 x = m.normalize(raw);
+        assertLe(x, 1e18);
+        assertGe(x, -1e18);
+    }
+
+    function testWealthCapNoOverflow() public view {
+        uint128[3] memory p = m.initial();
+        uint128[3] memory n = m.initial();
+        for (uint256 j; j < 400; ++j) {
+            (p, n) = m.update(p, n, 1e18);
+        }
+        assertEq(p[2], 1e30, "capped at implementation ceiling");
+    }
 }
