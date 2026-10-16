@@ -56,8 +56,8 @@ contract EvidenceController {
         uint256 productionBookWad;
     }
 
-    address public owner;
-    address public guardian;
+    address public immutable owner;
+    address public immutable guardian;
     address public vault;
     uint64 public immutable challengeDelay;
     uint256 public activeStrategies;

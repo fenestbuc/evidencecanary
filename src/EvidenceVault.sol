@@ -14,6 +14,7 @@ import {StateLibrary} from "@uniswap/v4-core/src/libraries/StateLibrary.sol";
 import {TickMath} from "@uniswap/v4-core/src/libraries/TickMath.sol";
 import {FullMath} from "@uniswap/v4-core/src/libraries/FullMath.sol";
 import {LiquidityAmounts} from "@uniswap/v4-periphery/src/libraries/LiquidityAmounts.sol";
+import {SafeCast} from "@openzeppelin/contracts/utils/math/SafeCast.sol";
 
 import {IVaultNAV} from "./interfaces/IVaultNAV.sol";
 import {IVaultCapGate} from "./interfaces/IVaultCapGate.sol";
@@ -293,7 +294,8 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         (uint256 t0, uint256 t1) = _sleeveInventory(e.sleeves[TREATMENT], sqrtClose);
         uint256 navT = _value(t0, t1, close);
         uint256 navC = _value(e.control0, e.control1, close);
-        int256 rawAlpha = (int256(navT) - int256(navC)) * int256(WAD) / int256(e.startNavWad);
+        int256 rawAlpha =
+            (SafeCast.toInt256(navT) - SafeCast.toInt256(navC)) * int256(WAD) / SafeCast.toInt256(e.startNavWad);
         int256 x = EvidenceMath.normalizeAlpha(rawAlpha);
         uint64 epochId = e.epochId;
         controller.recordEpoch(id, epochId, x);
@@ -405,8 +407,8 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         (BalanceDelta d, uint256 u0, uint256 u1) = _applyOp(id, sl, op, key);
         acc[0] += d.amount0();
         acc[1] += d.amount1();
-        acc[2] += int256(u0);
-        acc[3] += int256(u1);
+        acc[2] += SafeCast.toInt256(u0);
+        acc[3] += SafeCast.toInt256(u1);
     }
 
     function _applyOp(bytes32 id, Sleeve storage sl, Op memory op, PoolKey memory key)
@@ -458,7 +460,7 @@ contract EvidenceVault is IVaultNAV, IVaultCapGate, IUnlockCallback {
         if (!zeroForOne && amountIn > sl.cash1) amountIn = sl.cash1;
         uint160 limit =
             TickMath.getSqrtPriceAtTick(zeroForOne ? op.refTick - maxDeviationTicks : op.refTick + maxDeviationTicks);
-        d = manager.swap(key, SwapParams(zeroForOne, -int256(amountIn), limit), "");
+        d = manager.swap(key, SwapParams(zeroForOne, -SafeCast.toInt256(amountIn), limit), "");
         int256 n0 = int256(sl.cash0) + d.amount0();
         int256 n1 = int256(sl.cash1) + d.amount1();
         if (n0 < 0 || n1 < 0) revert AccountingMismatch();

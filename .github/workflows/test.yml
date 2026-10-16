@@ -35,3 +35,29 @@ jobs:
         run: |
           forge test -vvv
         id: test
+
+  static-analysis:
+    name: Slither
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+
+      - name: Install Foundry
+        uses: foundry-rs/foundry-toolchain@v1
+        with:
+          version: v1.7.1
+
+      - name: Slither (fail on high; triaged mediums documented in docs/THREAT_MODEL.md)
+        run: pipx run --spec slither-analyzer==0.11.3 slither . --config-file slither.config.json --fail-high
+
+  reference-vectors:
+    name: Python reference vectors are current
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Regenerate and diff
+        run: |
+          python3 -I analysis/reference_vectors.py
+          git diff --exit-code -- test/unit/EvidenceVectors.t.sol

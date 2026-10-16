@@ -1,0 +1,7 @@
+{
+  "filter_paths": "lib/|test/|script/|src/course/",
+  "exclude_informational": true,
+  "exclude_low": true,
+  "detectors_to_exclude": "reentrancy-no-eth,unused-return,divide-before-multiply,uninitialized-local",
+  "foundry_compile_all": false
+}
