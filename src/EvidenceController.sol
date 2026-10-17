@@ -181,7 +181,7 @@ contract EvidenceController {
         Strategy storage s = _allocatable(id);
         uint256 nav = IVaultNAV(vault).vaultNavWad();
         if (
-            amountWad == 0 || s.treatmentBookWad + amountWad > s.capWad
+            amountWad == 0 || s.treatmentBookWad + s.productionBookWad + amountWad > s.capWad
                 || s.treatmentBookWad + amountWad > nav * CANARY_TREATMENT_BPS / BPS
                 || 2 * (aggregateTreatmentBookWad + amountWad) > nav * MAX_EXPERIMENT_BUDGET_BPS / BPS
         ) {

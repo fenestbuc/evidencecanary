@@ -272,4 +272,16 @@ contract ControllerTest is Test {
         assertEq(uint256(s.activeTier), 1);
         assertGe(s.capWad, s.treatmentBookWad + s.productionBookWad, "promotion cannot shrink cap below book");
     }
+
+    /// Regression (CI invariant INV-1): treatment bookings count against the same ceiling as production.
+    function testTreatmentBookingCountsProductionAgainstCeiling() public {
+        for (uint64 i = 1; i <= 8; ++i) {
+            v.record(c, id, i, 1 ether);
+        }
+        vm.warp(block.timestamp + 1 days);
+        c.finalizeTierIncrease(id); // cap = 2,500
+        v.production(c, id, 2_500 ether); // ceiling fully used by production
+        vm.expectRevert(EvidenceController.LimitExceeded.selector);
+        v.treatment(c, id, 1);
+    }
 }
