@@ -1,7 +1,13 @@
-# Test classification
+# Tests
 
-- `test/unit/EvidenceMath.t.sol` — drafted pure Solidity math vectors / fuzz, **not executed in EVM**.
-- `test/unit/Controller.t.sol` — drafted mocked-vault controller state tests, **not executed in EVM**.
-- `test/integration/FirstHook.t.sol` — drafted v4-template-fixture PoolManager hook callback test, **not executed in EVM**; requires official template `test/utils/`.
+| Directory | What | Runs against |
+| --- | --- | --- |
+| `unit/` | EvidenceMath (incl. fuzz), generated Python reference vectors, controller state machine, StrategyID | Pure / mocked vault NAV |
+| `integration/` | Vault v2 lifecycle, FirstHook | Real v4 PoolManager + PositionManager (template `BaseTest`) |
+| `invariant/` | Controller (65k calls/property) and vault (INV-1/3/5/6/9) campaigns | Mocked NAV / real PoolManager |
+| `adversarial/` | Spec §35 attacks | Real PoolManager |
+| `e2e/` | Full evidence lifecycle with ledger output | Real PoolManager, scripted flow, mock oracle |
+| `course/` | Gate E range limit-order hook | Real PoolManager |
 
-Do **not** count these as passing onchain tests until real `forge test` logs and a successful CI job link are recorded. `tools/reference_vectors.py` and `tools/simulate_evidence.py` are separate, independently executed **Python-only** checks.
+`forge test` runs everything; `FOUNDRY_PROFILE=ci forge test` uses deeper fuzz/invariant settings (as in CI).
+All valuation uses `MockValuationOracle`; no result here is evidence of real-market LP alpha.

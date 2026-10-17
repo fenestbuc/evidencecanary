@@ -1,0 +1,117 @@
+Logs:
+  === Phase 1: positive evidence ===
+  Manager A (narrow)
+    epochsSettled 1
+    E+ (x1e3) 1833
+    E- (x1e3) 166
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 2
+    E+ (x1e3) 2892
+    E- (x1e3) 78
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 3
+    E+ (x1e3) 4610
+    E- (x1e3) 36
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 4
+    E+ (x1e3) 6859
+    E- (x1e3) 20
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 5
+    E+ (x1e3) 9089
+    E- (x1e3) 14
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 6
+    E+ (x1e3) 14156
+    E- (x1e3) 7
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A (narrow)
+    epochsSettled 7
+    E+ (x1e3) 20750
+    E- (x1e3) 4
+    activeTier 0
+    pendingTier 1
+    capWad (ether) 100
+  Manager B (patient)
+    epochsSettled 7
+    E+ (x1e3) 1712
+    E- (x1e3) 560
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 100
+  Manager A after challenge delay
+    epochsSettled 31
+    E+ (x1e3) 20750
+    E- (x1e3) 1000
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  === Phase 2: adverse evidence (whipsaw) ===
+  Manager A (narrow)
+    epochsSettled 32
+    E+ (x1e3) 7836
+    E- (x1e3) 1601
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  Manager A (narrow)
+    epochsSettled 33
+    E+ (x1e3) 1611
+    E- (x1e3) 2863
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  Manager A (narrow)
+    epochsSettled 34
+    E+ (x1e3) 324
+    E- (x1e3) 5278
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  Manager A (narrow)
+    epochsSettled 35
+    E+ (x1e3) 81
+    E- (x1e3) 9760
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  Manager A (narrow)
+    epochsSettled 36
+    E+ (x1e3) 22
+    E- (x1e3) 18101
+    activeTier 1
+    pendingTier 0
+    capWad (ether) 4821
+  Manager A (narrow)
+    epochsSettled 37
+    E+ (x1e3) 6
+    E- (x1e3) 1000
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 95
+  Manager A after forced de-allocation
+    epochsSettled 37
+    E+ (x1e3) 6
+    E- (x1e3) 1000
+    activeTier 0
+    pendingTier 0
+    capWad (ether) 95
+
+Suite result: ok. 1 passed; 0 failed; 0 skipped; finished in 138.75ms (135.60ms CPU time)
