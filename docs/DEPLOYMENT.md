@@ -34,11 +34,15 @@ The owner runs these with their own keystore account. No private key in env vars
 ```bash
 cast wallet import uhi11-deployer --interactive          # once; stores an encrypted keystore
 export RPC=<sepolia or unichain-sepolia rpc url>
-forge script script/DeployFirstHook.s.sol --rpc-url $RPC --account uhi11-deployer --broadcast --slow
+forge script script/DeployFirstHook.s.sol --rpc-url $RPC --account uhi11-deployer --broadcast --slow --skip-simulation
 EPOCH_SECONDS=600 CHALLENGE_SECONDS=1800 \
-  forge script script/DeployEvidenceCanary.s.sol --rpc-url $RPC --account uhi11-deployer --broadcast --slow
+  forge script script/DeployEvidenceCanary.s.sol --rpc-url $RPC --account uhi11-deployer --broadcast --slow --skip-simulation
 # optional source verification (needs ETHERSCAN_API_KEY): add --verify
 ```
+
+**Use `--skip-simulation` on Sepolia.** On 17 Oct 2026, Forge's local EVM estimated 670,530 gas for the CREATE2 hook
+deployment, while the Sepolia node (reth v2.7.0) required 3,300,099; the first broadcast reverted
+(`0x8fd63823…177d`). With `--skip-simulation`, each transaction's gas comes from the node's `eth_estimateGas`.
 
 Estimated cost: about 30–40 transactions on testnet ETH. Record every address, transaction hash and explorer URL in
 `docs/EVIDENCE_LEDGER.md` from `broadcast/<script>/<chainid>/run-latest.json`.
