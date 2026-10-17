@@ -14,6 +14,31 @@ Nothing here has been submitted. Every external submission needs the owner's exp
 | Demo Day | 11 Dec 2026 | Public schedule only |
 | Project lock-in | 10 Nov 2026 | **Internal planning date**; no official form found |
 
+## Official process (read from Atrium Learn, 17 Oct 2026)
+
+Source: LMS → *UHI Hookathon → Guidelines & Process* and *Timeline and Support*.
+
+1. **Project Idea Submission** (the "lock-in"; returns a project ID `HK-UHI#-####`). The form linked in the LMS
+   (`tally.so/r/wLNXMl`) is **still configured for UHI10**: it has no UHI11 cohort option, the UHI10 theme and an
+   August deadline. **Do not submit it.** Wait for the UHI11 version (check Discord announcements) or ask team@atrium.academy.
+2. Progress Update 1 and 2 (one and two weeks into the Hookathon), quoting the project ID.
+3. Final Hookathon Submission form. Submission Type "Uniswap Hook Incubator (UHI)", cohort = UHI11.
+4. The LMS timeline still shows UHI10 dates (17 Aug / 24 Aug / 31 Aug / 3 Sep, Demo Day 11 Sep). **UHI11 dates are unconfirmed.**
+
+**Binary qualifications** (fail any and the project is not judged):
+
+| Requirement | EvidenceCanary status |
+| --- | --- |
+| Public GitHub repo (or private repo pre-cleared with Atrium, judges given access) | Private today. **Owner: make public, or get pre-clearance** |
+| Demo video ≤ 5 min, no AI voices | `docs/demo/evidencecanary-demo.mp4` is 93 s, silent with captions. A narrated take is recommended (presentation is 10% of the score) |
+| Valid Uniswap v4 hook | Yes: `EvidenceHook` (`beforeAddLiquidity`), deployed and verified on Sepolia |
+| Functional code, a portion written **during the Hookathon period** | **Pending:** new work must be committed between the official Hookathon start and the deadline |
+| README lists partner integrations or "No partner integrations" | Yes (README § Partner integrations) |
+| Originality, copied code credited | v4-template credited; OZ LimitOrderHook credited as reference |
+| Tests or frontend | 93 Foundry tests (plus dashboard) |
+
+Scoring: Original idea 30%, Unique execution 25%, Impact 20%, Functionality 15%, Presentation 10%.
+
 ## Project lock-in fields (updated 17 Oct 2026)
 
 - **Project:** EvidenceCanary

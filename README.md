@@ -53,6 +53,12 @@ Based on [Uniswap/v4-template](https://github.com/Uniswap/v4-template) @ `1fbf95
 | `script/` | FirstHook deploy, full-system deploy, live epoch settlement |
 | `docs/` | Architecture, methodology, threat model, deployment, demo script, evidence ledger |
 
+## Partner integrations
+
+No partner integrations. EvidenceCanary uses only Uniswap v4 core and periphery (via `Uniswap/v4-template`) and
+OpenZeppelin `uniswap-hooks` `BaseHook`. `src/course/RangeLimitOrderHook.sol` credits OpenZeppelin's
+`LimitOrderHook` as reference.
+
 ## Documentation
 
 - [Architecture](docs/ARCHITECTURE.md): contracts, state machines, epoch accounting, v4 integration
