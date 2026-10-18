@@ -80,10 +80,29 @@ behaviour, not that narrow ranges are good or bad, and not that any real manager
 | λ | 0.70 / 0.85 / 0.95 | Spec §23 | |
 | Alpha bound | ±30pp | Spec §22 | |
 | Promotion thresholds | 20 / 100 / 500 / 2500 | Spec §11 | |
-| Step-down thresholds | E⁻ ≥ 20 one tier; ≥ 100 → CANARY | Spec §26 | Round 4 used 5 / 20. The frozen spec governs; **owner to confirm** |
-| Canary sleeve | 0.5% NAV | Spec §12 | Round 4 used 1%. The frozen spec governs; **owner to confirm** |
+| Step-down thresholds | E⁻ ≥ 20 one tier; ≥ 100 → CANARY | Spec §26 | Round 4 used 5 / 20. **Resolved 18 Oct 2026: frozen spec kept.** Decision below |
+| Canary sleeve | 0.5% NAV | Spec §12 | Round 4 used 1%. **Resolved 18 Oct 2026: frozen spec kept.** Decision below |
 | Experiment budget | 5% NAV (treatment + control) | Spec §12 | |
 | Max active strategies | 4 | Spec §12 | |
 | Challenge delay | constructor parameter (tests: 1 day; demo deploy: 30 min) | Spec §25 | No value in the spec |
 | Epoch length | constructor parameter (tests: 1 h; demo deploy: 10 min) | Spec §13: 24 h research default | Demo config compiled separately, as the spec allows |
 | Oracle max age / deviation | 30 min / 100 ticks (tests) | Spec §21 asks for staleness and deviation checks | Tunable |
+
+### Decision record: Round 4 vs frozen spec (18 Oct 2026)
+
+Both conflicts are resolved in favour of the frozen implementation spec (v0.1):
+
+- **Precedence.** The spec was frozen after the Round-5 red team and is named the design authority in the handoff.
+  Round 4's values were exploratory inputs to it.
+- **Step-down at E⁻ ≥ 20 / ≥ 100 rather than 5 / 20.** Under the null, E⁻ ≥ 5 is crossed far more often than E⁻ ≥ 20
+  (Ville bound 20% vs 5%), so a 5-threshold would demote honest managers on noise. Demotion is immediate and
+  forces de-allocation, so its false-alarm rate matters as much as promotion's. The cost is slower revocation
+  (Round 5: median ~17 epochs to E⁻ ≥ 20 after a strategy turns bad), mitigated by version-bound identity,
+  guardian pause, and the finalisation re-check that blocks promotion during adverse runs.
+- **Canary at 0.5% rather than 1% of NAV.** It halves the capital an unproven strategy controls, and therefore the
+  depositor capital exposed to wash-flow evidence buying (Round-5 Attack 8). The aggregate 5% experiment budget
+  is unchanged.
+
+No code change was needed: the contracts already implement the spec values (`EvidenceController`
+`CANARY_TREATMENT_BPS = 50`, step-down at `20 * WAD` / `100 * WAD`).
+
